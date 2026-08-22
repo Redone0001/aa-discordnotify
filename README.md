@@ -41,7 +41,13 @@ This app automatically forwards Alliance Auth notifications to users on Discord.
 
 1. Discord Notify needs [Discord Proxy](https://gitlab.com/ErikKalkoken/discordproxy) to function. Please make sure the server is up and running on your system, before continuing.
 
-1. Please also make sure you have the Discord service installed and setup in Alliance Auth.
+1. Make sure at least one supported Discord service is installed and set up in Alliance Auth:
+   - Alliance Auth's built-in Discord service
+   - [Discord Multiverse](https://github.com/Solar-Helix-Independent-Transport/allianceauth-discord-multiverse)
+
+   Both services can be enabled at the same time. A notification is sent once to each
+   unique Discord account linked to the Auth user, even when that account occurs in
+   multiple Discord Multiverse guilds.
 
 ### Step 2 - Install app
 

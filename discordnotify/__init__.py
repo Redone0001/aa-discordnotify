@@ -4,4 +4,4 @@
 default_app_config = "discordnotify.apps.DiscordnotifyConfig"
 
 __title__ = "Discord Notify"
-__version__ = "4.0.1"
+__version__ = "4.0.1.post1"

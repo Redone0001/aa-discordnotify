@@ -93,6 +93,62 @@ class TestIntegration(TestCase):
         # then
         self.assertFalse(mock_create_direct_message.called)
 
+    @patch(SIGNALS_PATH + ".apps.get_model")
+    @patch(SIGNALS_PATH + ".apps.is_installed", return_value=True)
+    @patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", True)
+    @patch(SIGNALS_PATH + ".DISCORDNOTIFY_SUPERUSER_ONLY", False)
+    def test_should_forward_to_discord_multiverse_account(
+        self,
+        mock_is_installed,
+        mock_get_model,
+        mock_create_direct_message,
+    ):
+        # given
+        multiverse_user_model = mock_get_model.return_value
+        multiverse_user_model.objects.filter.return_value.values_list.return_value = [
+            456
+        ]
+        # when
+        notify(self.user, title="title", message="message")
+        # then
+        mock_is_installed.assert_called_once_with("aadiscordmultiverse")
+        mock_get_model.assert_called_once_with(
+            "aadiscordmultiverse", "MultiDiscordUser"
+        )
+        _, kwargs = mock_create_direct_message.call_args
+        self.assertEqual(kwargs["user_id"], 456)
+
+    @patch(SIGNALS_PATH + ".apps.get_model")
+    @patch(SIGNALS_PATH + ".apps.is_installed", return_value=True)
+    @patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", True)
+    @patch(SIGNALS_PATH + ".DISCORDNOTIFY_SUPERUSER_ONLY", False)
+    def test_should_forward_once_per_unique_discord_account(
+        self,
+        mock_is_installed,
+        mock_get_model,
+        mock_create_direct_message,
+    ):
+        # given
+        DiscordUser.objects.create(user=self.user, uid=123)
+        multiverse_user_model = mock_get_model.return_value
+        multiverse_user_model.objects.filter.return_value.values_list.return_value = [
+            123,
+            456,
+            456,
+        ]
+        # when
+        notify(self.user, title="title", message="message")
+        # then
+        mock_is_installed.assert_called_once_with("aadiscordmultiverse")
+        self.assertEqual(mock_create_direct_message.call_count, 2)
+        self.assertEqual(
+            {
+                call.kwargs["user_id"]
+                for call in mock_create_direct_message.call_args_list
+            },
+            {123, 456},
+        )
+
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", True)
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_SUPERUSER_ONLY", True)
     def test_should_forward_to_superusers_only_1(self, mock_create_direct_message):

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased] - yyyy-mm-dd
 
+## [4.0.1.post1] - 2026-08-22
+
+### Added
+
+- Added optional support for Discord Multiverse accounts alongside Alliance Auth's built-in Discord service.
+
 ## [4.0.0] - 2026-06-24
 
 ### Changed
