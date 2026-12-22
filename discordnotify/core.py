@@ -1,12 +1,16 @@
 """Core logic for Discord Notify."""
 
 from typing import Any
+from urllib.parse import urljoin
 
 from discordproxy.client import DiscordClient
 from discordproxy.discord_api_pb2 import Embed  # pylint: disable=E0611
 
+from django.conf import settings
+from django.templatetags.static import static
+from django.urls import reverse
+
 from allianceauth.notifications.models import Notification
-from app_utils.urls import reverse_absolute, static_file_absolute_url
 
 from . import __title__
 from .app_settings import (
@@ -64,16 +68,22 @@ def _build_embed(
         description = description[: (MAX_LENGTH_DESCRIPTION - 6)] + " [...]"
     author = Embed.Author(
         name="Alliance Auth Notification",
-        icon_url=static_file_absolute_url("allianceauth/icons/apple-touch-icon.png"),
+        icon_url=urljoin(
+            settings.SITE_URL, static("allianceauth/icons/apple-touch-icon.png")
+        ),
     )
     footer = Embed.Footer(
         text=__title__,
-        icon_url=static_file_absolute_url("discordnotify/discordnotify_logo.png"),
+        icon_url=urljoin(
+            settings.SITE_URL, static("discordnotify/discordnotify_logo.png")
+        ),
     )
     return Embed(
         author=author,
         title=title.strip()[:MAX_LENGTH_TITLE],
-        url=reverse_absolute("notifications:view", args=[notification_id]),
+        url=urljoin(
+            settings.SITE_URL, reverse("notifications:view", args=[notification_id])
+        ),
         description=description,
         color=COLOR_MAP.get(level, None),
         timestamp=timestamp,
@@ -84,7 +94,7 @@ def _build_embed(
 def _mark_as_viewed(notification_id):
     if DISCORDNOTIFY_MARK_AS_VIEWED:
         try:
-            notif = Notification.objects.get(id=notification_id)
+            notif = Notification.objects.get(pk=notification_id)
         except Notification.DoesNotExist:
             return
         notif.mark_viewed()

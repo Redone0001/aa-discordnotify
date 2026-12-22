@@ -14,6 +14,7 @@ classifiers = [
     "Framework :: Django",
     "Framework :: Django :: 4.2",
     "Framework :: Django :: 5.2",
+    "Framework :: Django :: 6.1",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
@@ -21,13 +22,16 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Internet :: WWW/HTTP",
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
 ]
 dependencies = [
-    "allianceauth-app-utils>=1.32",
-    "allianceauth>=4,<6",
+    "allianceauth>=4,<7",
     "discordproxy>=1.5.0",
+    # Multiverse 0.0.1 imports pytz at startup. App Utils previously supplied it.
+    "pytz",
 ]
 [project.optional-dependencies]
 test = ["coverage"]
@@ -50,7 +54,7 @@ sections = [
     "FIRSTPARTY",
     "LOCALFOLDER",
 ]
-known_allianceauth = ["allianceauth", "app_utils"]
+known_allianceauth = ["allianceauth"]
 known_django = ["django", "django_webtest", "esi", "eveuniverse"]
 
 [tool.pylint.'MASTER']

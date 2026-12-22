@@ -4,17 +4,15 @@ import grpc
 from discordproxy.exceptions import DiscordProxyException, DiscordProxyTimeoutError
 
 from django.contrib.auth.models import User
-from django.db.models.signals import post_save
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
+from django.utils.timezone import now
 
 from allianceauth.notifications import notify
 from allianceauth.notifications.models import Notification
 from allianceauth.services.modules.discord.models import DiscordUser
-from app_utils.testing import create_fake_user
 
 from discordnotify import views
-from discordnotify.signals import forward_new_notifications
 from discordnotify.tasks import task_forward_notification_to_discord
 
 CORE_PATH = "discordnotify.core"
@@ -27,8 +25,9 @@ TASKS_PATH = "discordnotify.tasks"
 @override_settings(CELERY_ALWAYS_EAGER=True)
 class TestIntegration(TestCase):
     def setUp(self) -> None:
-        self.user = create_fake_user(1001, "Bruce Wayne")
+        self.user = User.objects.create_user(username="Bruce Wayne")
 
+    @override_settings(SITE_URL="https://auth.example.org")
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", True)
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_SUPERUSER_ONLY", False)
     def test_should_forward_when_new_notification_is_created(
@@ -39,11 +38,22 @@ class TestIntegration(TestCase):
         # when
         notify(self.user, title="title", message="message")
         # then
-        self.assertTrue(mock_create_direct_message.called)
+        mock_create_direct_message.assert_called_once()
         _, kwargs = mock_create_direct_message.call_args
         self.assertEqual(kwargs["user_id"], 123)
         self.assertEqual(kwargs["embed"].description, "message")
         self.assertEqual(kwargs["embed"].title, "title")
+        notification = Notification.objects.get(user=self.user)
+        path = reverse("notifications:view", args=[notification.pk])
+        self.assertEqual(kwargs["embed"].url, "https://auth.example.org" + path)
+        self.assertEqual(
+            kwargs["embed"].author.icon_url,
+            "https://auth.example.org/static/allianceauth/icons/apple-touch-icon.png",
+        )
+        self.assertEqual(
+            kwargs["embed"].footer.icon_url,
+            "https://auth.example.org/static/discordnotify/discordnotify_logo.png",
+        )
 
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", True)
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_SUPERUSER_ONLY", False)
@@ -74,14 +84,27 @@ class TestIntegration(TestCase):
     ):
         # given
         DiscordUser.objects.create(user=self.user, uid=123)
-        post_save.disconnect(forward_new_notifications, sender=Notification)
-        notify(self.user, "hi")
-        post_save.connect(forward_new_notifications, sender=Notification)
+        with patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", False):
+            notif = Notification.objects.notify_user(user=self.user, title="hi")
         # when
-        notif = Notification.objects.filter(user=self.user).first()
         notif.mark_viewed()
         # then
         self.assertFalse(mock_create_direct_message.called)
+
+    @patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", True)
+    @patch(SIGNALS_PATH + ".DISCORDNOTIFY_SUPERUSER_ONLY", False)
+    def test_should_ignore_notifications_loaded_from_fixtures(
+        self, mock_create_direct_message
+    ):
+        DiscordUser.objects.create(user=self.user, uid=123)
+        notification = Notification(
+            user=self.user,
+            title="Restored",
+            message="Previous message",
+            timestamp=now(),
+        )
+        notification.save_base(raw=True)
+        mock_create_direct_message.assert_not_called()
 
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", True)
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_SUPERUSER_ONLY", False)
@@ -93,53 +116,50 @@ class TestIntegration(TestCase):
         # then
         self.assertFalse(mock_create_direct_message.called)
 
-    @patch(SIGNALS_PATH + ".apps.get_model")
-    @patch(SIGNALS_PATH + ".apps.is_installed", return_value=True)
+    @patch(SIGNALS_PATH + ".apps")
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", True)
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_SUPERUSER_ONLY", False)
     def test_should_forward_to_discord_multiverse_account(
         self,
-        mock_is_installed,
-        mock_get_model,
+        mock_apps,
         mock_create_direct_message,
     ):
         # given
-        multiverse_user_model = mock_get_model.return_value
-        multiverse_user_model.objects.filter.return_value.values_list.return_value = [
-            456
-        ]
+        mock_apps.is_installed.return_value = True
+        accounts = mock_apps.get_model.return_value.objects
+        accounts.filter.return_value.values_list.return_value = [456]
         # when
         notify(self.user, title="title", message="message")
         # then
-        mock_is_installed.assert_called_once_with("aadiscordmultiverse")
-        mock_get_model.assert_called_once_with(
+        mock_apps.is_installed.assert_called_once_with("aadiscordmultiverse")
+        mock_apps.get_model.assert_called_once_with(
             "aadiscordmultiverse", "MultiDiscordUser"
         )
+        accounts.filter.assert_called_once_with(user=self.user)
+        accounts.filter.return_value.values_list.assert_called_once_with(
+            "uid", flat=True
+        )
+        mock_create_direct_message.assert_called_once()
         _, kwargs = mock_create_direct_message.call_args
         self.assertEqual(kwargs["user_id"], 456)
 
-    @patch(SIGNALS_PATH + ".apps.get_model")
-    @patch(SIGNALS_PATH + ".apps.is_installed", return_value=True)
+    @patch(SIGNALS_PATH + ".apps")
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", True)
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_SUPERUSER_ONLY", False)
     def test_should_forward_once_per_unique_discord_account(
         self,
-        mock_is_installed,
-        mock_get_model,
+        mock_apps,
         mock_create_direct_message,
     ):
         # given
         DiscordUser.objects.create(user=self.user, uid=123)
-        multiverse_user_model = mock_get_model.return_value
-        multiverse_user_model.objects.filter.return_value.values_list.return_value = [
-            123,
-            456,
-            456,
-        ]
+        mock_apps.is_installed.return_value = True
+        accounts = mock_apps.get_model.return_value.objects
+        accounts.filter.return_value.values_list.return_value = [123, 456, 456]
         # when
         notify(self.user, title="title", message="message")
         # then
-        mock_is_installed.assert_called_once_with("aadiscordmultiverse")
+        mock_apps.is_installed.assert_called_once_with("aadiscordmultiverse")
         self.assertEqual(mock_create_direct_message.call_count, 2)
         self.assertEqual(
             {
@@ -176,11 +196,9 @@ class TestIntegration(TestCase):
         # given
         user = User.objects.create_superuser("Clark Kent")
         DiscordUser.objects.create(user=user, uid=987)
-        post_save.disconnect(forward_new_notifications, sender=Notification)
-        notify(user, "hi")
-        post_save.connect(forward_new_notifications, sender=Notification)
+        with patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", False):
+            notif = Notification.objects.notify_user(user=user, title="hi")
         # when
-        notif = Notification.objects.filter(user=user).first()
         notif.mark_viewed()
         # then
         self.assertFalse(mock_create_direct_message.called)
@@ -213,7 +231,7 @@ class TestIntegration(TestCase):
         obj.refresh_from_db()
         self.assertFalse(obj.viewed)
 
-    @patch(CORE_PATH + ".DISCORDNOTIFY_MARK_AS_VIEWED", False)
+    @patch(CORE_PATH + ".DISCORDNOTIFY_MARK_AS_VIEWED", True)
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_ENABLED", True)
     @patch(SIGNALS_PATH + ".DISCORDNOTIFY_SUPERUSER_ONLY", False)
     def test_should_not_mark_notification_as_viewed_when_failed(
@@ -225,6 +243,7 @@ class TestIntegration(TestCase):
         # when
         obj = Notification.objects.notify_user(user=self.user, title="hi")
         # then
+        mock_create_direct_message.assert_called_once()
         obj.refresh_from_db()
         self.assertFalse(obj.viewed)
 
@@ -268,7 +287,7 @@ class TestTasks(TestCase):
         )
 
         # then
-        self.assertTrue(mock_forward_notification_to_discord.call_count, 1)
+        mock_forward_notification_to_discord.assert_called_once()
         self.assertTrue(mock_logger.info.called)
 
     def test_should_retry_when_timeout_reached(
@@ -291,5 +310,5 @@ class TestTasks(TestCase):
         )
 
         # then
-        self.assertTrue(mock_forward_notification_to_discord.call_count, 2)
+        self.assertEqual(mock_forward_notification_to_discord.call_count, 2)
         self.assertTrue(mock_logger.warning.called)

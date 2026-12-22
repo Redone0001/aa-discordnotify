@@ -54,6 +54,9 @@ jobs:
       matrix:
         django-version: ["42", "52"]
         python-version: ["10", "11", "12"]
+        include:
+          - django-version: "61"
+            python-version: "14"
     steps:
       - name: Checkout code
         uses: actions/checkout@v6

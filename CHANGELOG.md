@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased] - yyyy-mm-dd
 
+## [4.1.0a1] - 2026-12-22
+
+### Changed
+
+- Added integration support for Alliance Auth 6.0.0a2 and Django 6.1. Discord Multiverse 0.0.1 still requires an update for AA6 migrations.
+- Replaced `allianceauth-app-utils` with Django URL helpers and Alliance Auth logging. Notification links and local icons use `SITE_URL`.
+
+### Fixed
+
+- Skip sending Discord messages when Django loads notifications from fixtures.
+
 ## [4.0.1.post1] - 2026-08-22
 
 ### Added

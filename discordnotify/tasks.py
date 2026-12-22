@@ -6,12 +6,10 @@ from celery import shared_task
 from discordproxy.exceptions import DiscordProxyTimeoutError
 
 from allianceauth.services.hooks import get_extension_logger
-from app_utils.logging import LoggerAddTag
 
-from . import __title__
 from .core import forward_notification_to_discord
 
-logger = LoggerAddTag(get_extension_logger(__name__), __title__)
+logger = get_extension_logger(__name__)
 
 
 @shared_task(bind=True)

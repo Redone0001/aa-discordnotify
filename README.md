@@ -35,6 +35,19 @@ This app automatically forwards Alliance Auth notifications to users on Discord.
 
 ## Installation
 
+### Alliance Auth 6 integration
+
+This prerelease was tested with `allianceauth==6.0.0a2`, Django 6.1 and Python 3.14.
+Pin that AA version explicitly in your test environment and install this checkout
+with `python -m pip install .`. Set `SITE_URL` to the public Auth URL for links and
+local icons in Discord messages.
+
+Use the built-in Discord service for a fresh AA6 test. **Discord Multiverse 0.0.1
+blocks both fresh installs and upgrades on AA6.** Its migration `0002` depends on
+`eveonline.0017` and `authentication.0020`, which AA6 removed. Sites with Multiverse
+installed need an AA6-compatible Multiverse build before upgrading.
+On AA5, keep `pytz` installed for Multiverse 0.0.1, including when using `--no-deps`.
+
 ### Step 1 - Check preconditions
 
 1. Discord Notify is a plugin for Alliance Auth. If you don't have Alliance Auth running already, please install it first before proceeding. (see the official [AA installation guide](https://allianceauth.readthedocs.io/en/latest/installation/auth/allianceauth/) for details)
@@ -51,7 +64,7 @@ This app automatically forwards Alliance Auth notifications to users on Discord.
 
 ### Step 2 - Install app
 
-Make sure you are in the virtual environment (venv) of your Alliance Auth installation. Then install the newest release from PyPI:
+For the stable release, run this command in the virtual environment of your Alliance Auth installation:
 
 ```bash
 pip install aa-discordnotify
@@ -92,5 +105,5 @@ Name | Description | Default
 `DISCORDNOTIFY_ENABLED` | Set this to False to disable this app temporarily | `True`
 `DISCORDPROXY_PORT` | Port used to communicate with Discord Proxy. | `50051`
 `DISCORDPROXY_HOST` | Hostname used to communicate with Discord Proxy. | `localhost`
-`DISCORDNOTIFY_MARK_AS_VIEWED` | When enabled will mark all notifications as viewed that have been successfully submitted to Discord | `False`
+`DISCORDNOTIFY_MARK_AS_VIEWED` | When enabled will mark all notifications as viewed that have been successfully submitted to Discord | `True`
 `DISCORDNOTIFY_SUPERUSER_ONLY` | When enabled only superusers will be get their notifications forwarded. | `False`
